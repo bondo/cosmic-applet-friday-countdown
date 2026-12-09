@@ -8,8 +8,7 @@ targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"]
 [advisories]
 # Report unmaintained crates only among our own direct dependencies: those
 # deeper in libcosmic's tree (ttf-parser, rustybuzz, basic-toml, ...) are
-# libcosmic's to replace. Explicit because the default flags them too when
-# run on Nix's vendored sources.
+# libcosmic's to replace. The default (`all`) would flag them too.
 unmaintained = "workspace"
 ignore = []
 
@@ -38,6 +37,9 @@ exceptions = [
 ]
 
 # pop-os git crates without a `license` field, by their repos' LICENSE files.
+# cosmic-panel's LICENSE.md is GPLv3 without "only" or "or later" (and
+# xdg-shell-wrapper-config's one source file has an MPL-2.0 SPDX header):
+# GPL-3.0-only is the conservative reading.
 [[licenses.clarify]]
 crate = "cosmic-panel-config"
 expression = "GPL-3.0-only"

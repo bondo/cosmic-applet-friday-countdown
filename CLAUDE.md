@@ -32,8 +32,9 @@ other distros.
   toolchain, cargo-deny and tarpaulin).
 - `deny.toml`: cargo-deny's config. The flake check runs it offline against
   the `advisory-db` flake input; refresh that with
-  `nix flake update advisory-db` (cargo-deny fails a database older than
-  its `maximum-db-staleness`, 90 days by default).
+  `nix flake update advisory-db`. cargo-deny fails a database older than
+  its `maximum-db-staleness` (90 days by default), but only when the check
+  rebuilds: Nix reuses a passed check until its inputs change.
 
 ## Commands
 
@@ -46,7 +47,8 @@ cargo clippy --all-targets --locked -- -D warnings
 cargo deny check         # advisories, licences, bans, sources (deny.toml)
 cargo fmt --check        # hard tabs (rustfmt.toml); style edition follows Cargo.toml's 2024
 nix fmt                  # formats flake.nix (nixfmt)
-nix flake check          # package build + tests, clippy, cargo-deny, rustfmt, nixfmt
+nix flake check          # package build + tests, clippy, cargo-deny, rustfmt,
+                         # nixfmt
 ```
 
 All of these must pass before a change is done.

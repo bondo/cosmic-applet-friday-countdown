@@ -44,7 +44,7 @@
           # building.
           rust = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
           # rust-toolchain.toml's channel must be an exact stable version
-          # (e.g. "1.96.0"), not "stable" or a nightly.
+          # (e.g. "1.99.1"), not "stable" or a nightly.
           rustVersion = (lib.importTOML ./rust-toolchain.toml).toolchain.channel;
           buildRust = pkgs.rust-bin.stable.${rustVersion}.minimal.override {
             extensions = [
@@ -92,7 +92,12 @@
             meta = {
               description = cargoToml.package.description;
               homepage = "https://github.com/bondo/cosmic-applet-friday-countdown";
-              license = lib.licenses.mpl20;
+              # The source is MPL-2.0; two of libcosmic's dependencies are
+              # GPL-3.0 (see deny.toml), so the binary is GPL-3.0 as a whole.
+              license = [
+                lib.licenses.mpl20
+                lib.licenses.gpl3Only
+              ];
               mainProgram = cargoToml.package.name;
               platforms = lib.platforms.linux;
             };
@@ -113,10 +118,10 @@
           };
 
           # deny.toml, with cargo-deny's advisory database directory moved
-          # into the build directory.
+          # into the build directory (`@dbs@`, filled in by the build).
           denyConfig = (pkgs.formats.toml { }).generate "deny.toml" (
             lib.recursiveUpdate (lib.importTOML ./deny.toml) {
-              advisories.db-path = "/build/advisory-dbs";
+              advisories.db-path = "@dbs@";
             }
           );
 
@@ -135,7 +140,9 @@
             # `maximum-db-staleness` as an old clone would.
             buildPhase = ''
               runHook preBuild
-              db=/build/advisory-dbs/advisory-db-3157b0e258782691
+              dbs=$NIX_BUILD_TOP/advisory-dbs
+              substitute ${denyConfig} deny-nix.toml --replace-fail @dbs@ "$dbs"
+              db=$dbs/advisory-db-3157b0e258782691
               mkdir -p $db
               cp -r ${advisory-db}/. $db
               chmod -R u+w $db
@@ -144,7 +151,7 @@
               git -C $db init -q
               git -C $db add -A
               git -C $db -c user.name=nix -c user.email=nix@localhost commit -q -m advisory-db
-              cargo deny --offline --config ${denyConfig} check
+              cargo deny --offline --config deny-nix.toml check
               runHook postBuild
             '';
             installPhase = "touch $out";

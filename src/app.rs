@@ -13,7 +13,6 @@ use cosmic::widget;
 use cosmic::{Application, Element};
 use jiff::ZonedDateTime;
 use jiff::civil::Weekday;
-use jiff::tz::AmbiguousOffset;
 
 /// Unique app id: the .desktop file is named after it (panels list applets by
 /// that name), and the icon is `<APP_ID>-symbolic`. The desktop entry also
@@ -208,20 +207,17 @@ fn label_for_target(now: &ZonedDateTime, target_hour: i8) -> Option<String> {
 	// now and the target (e.g. Asia/Jerusalem switches on a Friday) doesn't
 	// put the count off by an hour. From the target on, it's beer time.
 	// A target time the clocks skip or repeat takes the offset from before
-	// the change:
+	// the change (jiff's `compatible` strategy):
 	// - DST gap (the target time doesn't exist that day): the count runs in
 	//   wall-clock time. Once the clocks jump past it, it's beer time. (jiff's
 	//   `earlier` would instead move the target an offset change earlier.)
 	// - DST overlap (the target time happens twice): its first occurrence is
 	//   the target. If that has passed (we're in the repeated hour, before the
 	//   target's wall-clock time comes round again), it's beer time.
-	let target_time = now.date().at(target_hour, 0, 0, 0);
-	let offset = match now.time_zone().to_ambiguous_timestamp(target_time).offset() {
-		AmbiguousOffset::Unambiguous { offset } => offset,
-		AmbiguousOffset::Gap { before, .. } | AmbiguousOffset::Fold { before, .. } => before,
-	};
-	let target = offset
-		.to_timestamp(target_time)
+	let target = now
+		.time_zone()
+		.to_ambiguous_timestamp(now.date().at(target_hour, 0, 0, 0))
+		.compatible()
 		.expect("a Friday's target time is in jiff's range");
 	let remaining = now.timestamp().duration_until(target);
 	if !remaining.is_positive() {
@@ -246,7 +242,7 @@ mod tests {
 
 	use cosmic::iced::advanced::subscription::{Hasher, into_recipes};
 	use jiff::civil::{DateTime, date};
-	use jiff::tz::TimeZone;
+	use jiff::tz::{AmbiguousOffset, TimeZone};
 	use jiff::{SignedDuration, Timestamp};
 
 	use super::*;

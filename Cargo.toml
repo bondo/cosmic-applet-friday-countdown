@@ -15,8 +15,8 @@ zbus = { version = "6", default-features = false, features = ["tokio"] }
 # No `rev =`: other git deps use the unpinned URL, so a rev would build a
 # second copy of libcosmic's crates; Cargo.lock pins the commit instead.
 # `version` only keeps cargo-deny's wildcard ban satisfied, and makes a
-# libcosmic 2.0 a deliberate update. `applet` is all we need. No `wgpu`: iced renders with tiny-skia, like the
-# pop-os applets.
+# libcosmic 2.0 a deliberate update. `applet` is all we need. No `wgpu`:
+# iced renders with tiny-skia, like the pop-os applets.
 [dependencies.libcosmic]
 git = "https://github.com/pop-os/libcosmic"
 version = "1"

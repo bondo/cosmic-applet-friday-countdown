@@ -31,10 +31,10 @@ cosmic-applet-friday-countdown/
 ## Build
 
 The flake's dev shell has the Rust toolchain pinned in `rust-toolchain.toml`
-(libcosmic needs ≥ 1.93), the package's build inputs, `cargo-deny` and `cargo-tarpaulin`.
-nixpkgs' `libcosmicAppHook` sets `RUSTFLAGS` there so that cargo links the
-libraries winit would otherwise `dlopen` (libwayland, libxkbcommon, …), so
-`cargo run` works. With direnv, `.envrc` enters the shell automatically.
+(libcosmic needs ≥ 1.93), the package's build inputs, `cargo-deny` and
+`cargo-tarpaulin`. nixpkgs' `libcosmicAppHook` sets `RUSTFLAGS` there so that
+cargo links the libraries winit would otherwise `dlopen` (libwayland,
+libxkbcommon, …), so `cargo run` works. With direnv, `.envrc` enters the shell automatically.
 Binaries built this way are for development; for daily use, install the Nix
 package (see below).
 
@@ -48,7 +48,8 @@ cargo build
 ```sh
 cargo test
 cargo deny check  # advisories, licences, banned crates, sources (deny.toml)
-nix flake check   # package build (runs the tests), clippy, cargo-deny, rustfmt, nixfmt
+nix flake check   # package build (runs the tests), clippy, cargo-deny,
+                  # rustfmt, nixfmt
 ```
 
 ## Install
@@ -93,8 +94,8 @@ Applet**, searching for "Friday 2 PM Countdown".
   signal (it also refreshes when the machine goes to sleep, which is
   harmless). Without a system D-Bus/logind it logs a warning to stderr and
   only updates on minute boundaries.
-- **Timezone**: uses jiff's system timezone (`TZ`, else `/etc/localtime`). A timezone
-  change shows up at the next minute tick. Minutes are counted in real
+- **Timezone**: uses jiff's system timezone (`TZ`, else `/etc/localtime`). A
+  timezone change shows up at the next minute tick. Minutes are counted in real
   elapsed time, so a DST switch on a Friday morning doesn't skew the count.
 - **libcosmic** comes from git, pinned by `Cargo.lock`. Update it with
   `cargo update -p libcosmic`.
@@ -102,6 +103,7 @@ Applet**, searching for "Friday 2 PM Countdown".
 ## License
 
 The source is [MPL-2.0](LICENSE). Built binaries also contain libcosmic's
-dependencies, two of which (cosmic-panel's config crates) are GPL-3.0-only,
-so a distributed binary is covered by GPL-3.0 as a whole. `deny.toml` lists
+dependencies, two of which (cosmic-panel's config crates) are GPL-3.0 (by
+the repo's LICENSE file), so a distributed binary is covered by GPL-3.0 as a
+whole. `deny.toml` lists
 the licences the dependencies may use.
