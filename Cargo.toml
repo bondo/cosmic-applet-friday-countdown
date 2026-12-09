@@ -6,28 +6,31 @@ license = "MPL-2.0"
 description = "COSMIC panel applet: visible only on Fridays, counts down the minutes to 2 PM, then shows a beer emoji"
 
 [dependencies]
-chrono = "0.4"
+jiff = "1"
 tokio = { version = "1", features = ["time"] }
 # Only used to listen for logind's PrepareForSleep signal (wake from suspend).
-zbus = { version = "5", default-features = false, features = ["tokio"] }
+zbus = { version = "6", default-features = false, features = ["tokio"] }
 
 # libcosmic isn't on crates.io (the crate in the repo is named `cosmic`).
 # No `rev =`: other git deps use the unpinned URL, so a rev would build a
 # second copy of libcosmic's crates; Cargo.lock pins the commit instead.
-# `applet` is all we need. No `wgpu`: iced renders with tiny-skia, like the
+# `version` only keeps cargo-deny's wildcard ban satisfied, and makes a
+# libcosmic 2.0 a deliberate update. `applet` is all we need. No `wgpu`: iced renders with tiny-skia, like the
 # pop-os applets.
 [dependencies.libcosmic]
 git = "https://github.com/pop-os/libcosmic"
+version = "1"
 default-features = false
 features = ["applet"]
 
 [dev-dependencies]
-chrono-tz = "0.10"
+# Fixed copies of real timezones for tests, independent of the machine's.
+jiff-tzdb = "1"
 # Paused, auto-advancing time for testing the minute ticker, and a Unix
 # socket pair for a fake logind.
 tokio = { version = "1", features = ["net", "rt", "test-util"] }
 # Peer-to-peer connections, for a fake logind in tests.
-zbus = { version = "5", default-features = false, features = ["tokio", "p2p"] }
+zbus = { version = "6", default-features = false, features = ["tokio", "p2p"] }
 
 [profile.release]
 lto = true

@@ -27,8 +27,13 @@ other distros.
   A test checks this.
 - `flake.nix`: the package (`packages.default`, built with nixpkgs'
   `libcosmicAppHook` and a minimal copy of the pinned toolchain, runs the
-  tests), `checks` (package, clippy, rustfmt, nixfmt), `formatter`, and the
-  dev shell (the package's inputs plus the full toolchain and tarpaulin).
+  tests), `checks` (package, clippy, cargo-deny, rustfmt, nixfmt),
+  `formatter`, and the dev shell (the package's inputs plus the full
+  toolchain, cargo-deny and tarpaulin).
+- `deny.toml`: cargo-deny's config. The flake check runs it offline against
+  the `advisory-db` flake input; refresh that with
+  `nix flake update advisory-db` (cargo-deny fails a database older than
+  its `maximum-db-staleness`, 90 days by default).
 
 ## Commands
 
@@ -38,9 +43,10 @@ Run the cargo commands inside the dev shell (`nix develop`; direnv's
 ```sh
 cargo test
 cargo clippy --all-targets --locked -- -D warnings
+cargo deny check         # advisories, licences, bans, sources (deny.toml)
 cargo fmt --check        # hard tabs (rustfmt.toml); style edition follows Cargo.toml's 2024
 nix fmt                  # formats flake.nix (nixfmt)
-nix flake check          # package build + tests, clippy, rustfmt, nixfmt
+nix flake check          # package build + tests, clippy, cargo-deny, rustfmt, nixfmt
 ```
 
 All of these must pass before a change is done.
@@ -56,9 +62,11 @@ tarpaulin misattributes a line or two of loops.
 ## Rules
 
 - **Every behavior change is covered by a test.**
-  - Keep logic in pure functions, generic over `chrono::TimeZone`. Tests use
-    fixed `chrono_tz` zones (or the made-up `FallsBackTwoHours` zone for a DST
-    overlap), not `Local`, so they don't depend on the machine's timezone.
+  - Keep logic in pure functions of a `jiff::ZonedDateTime`, which carries
+    its timezone. Tests use fixed zones from `jiff-tzdb`'s bundled tz database
+    (`zone`), or the made-up `falls_back_two_hours` POSIX zone for a DST
+    overlap, not `TimeZone::system()`, so they don't depend on the machine's
+    timezone or tz database.
   - Derive expected labels from `TARGET_HOUR` (the label tests do), so
     changing it doesn't break the tests.
   - Test async and D-Bus code by passing in fake sources, as `logind_ticks`,
@@ -83,7 +91,9 @@ tarpaulin misattributes a line or two of loops.
 - **Time logic:**
   - Count real elapsed time, not wall-clock differences, so DST is handled.
   - Round partial minutes up (to the nanosecond).
-  - Keep sleep durations strictly positive (leap seconds are clamped).
+  - Keep sleep durations strictly positive (jiff has no leap seconds).
+- **Licences**: deny.toml's `allow` list holds only licences the user has
+  approved. Don't add one, or an exception, without asking.
 - **libcosmic**: follow the comment on it in `Cargo.toml` (no `rev =`, only
   the `applet` feature). Update it deliberately with
   `cargo update -p libcosmic`. The `iced_wgpu` crate still gets compiled

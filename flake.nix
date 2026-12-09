@@ -7,10 +7,22 @@
       url = "github:oxalica/rust-overlay";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # RustSec's advisory database, for the cargo-deny check (which runs
+    # offline in the build sandbox). `nix flake update advisory-db` to
+    # refresh it.
+    advisory-db = {
+      url = "github:rustsec/advisory-db";
+      flake = false;
+    };
   };
 
   outputs =
-    { nixpkgs, rust-overlay, ... }:
+    {
+      nixpkgs,
+      rust-overlay,
+      advisory-db,
+      ...
+    }:
     let
       # Linux systems: only NixOS is supported.
       systems = [
@@ -100,6 +112,45 @@
             dontFixup = true;
           };
 
+          # deny.toml, with cargo-deny's advisory database directory moved
+          # into the build directory.
+          denyConfig = (pkgs.formats.toml { }).generate "deny.toml" (
+            lib.recursiveUpdate (lib.importTOML ./deny.toml) {
+              advisories.db-path = "/build/advisory-dbs";
+            }
+          );
+
+          # Same sources and vendored dependencies as the package, but runs
+          # `cargo deny check` instead of building and testing.
+          deny = package.overrideAttrs (old: {
+            pname = "${cargoToml.package.name}-deny";
+            nativeBuildInputs = old.nativeBuildInputs ++ [
+              pkgs.cargo-deny
+              pkgs.git
+            ];
+            doCheck = false;
+            # cargo-deny reads the database from a git checkout named after
+            # its URL's hash, and takes the database's age from HEAD's commit
+            # date: use the input's, so a stale pin fails
+            # `maximum-db-staleness` as an old clone would.
+            buildPhase = ''
+              runHook preBuild
+              db=/build/advisory-dbs/advisory-db-3157b0e258782691
+              mkdir -p $db
+              cp -r ${advisory-db}/. $db
+              chmod -R u+w $db
+              export HOME=$TMPDIR GIT_AUTHOR_DATE=@${toString advisory-db.lastModified}
+              export GIT_COMMITTER_DATE=$GIT_AUTHOR_DATE
+              git -C $db init -q
+              git -C $db add -A
+              git -C $db -c user.name=nix -c user.email=nix@localhost commit -q -m advisory-db
+              cargo deny --offline --config ${denyConfig} check
+              runHook postBuild
+            '';
+            installPhase = "touch $out";
+            dontFixup = true;
+          });
+
           rustfmt =
             pkgs.runCommand "${cargoToml.package.name}-rustfmt" { nativeBuildInputs = [ buildRust ]; }
               ''
@@ -128,10 +179,15 @@
           packages.default = package;
 
           # `nix flake check`: build + tests (buildRustPackage runs `cargo test`
-          # in its check phase), clippy, rustfmt and nixfmt.
+          # in its check phase), clippy, cargo-deny, rustfmt and nixfmt.
           checks = {
             default = package;
-            inherit clippy rustfmt nixfmt;
+            inherit
+              clippy
+              deny
+              rustfmt
+              nixfmt
+              ;
           };
 
           # `nix fmt` formats every .nix file (nixfmt via treefmt).
@@ -144,6 +200,7 @@
             inputsFrom = [ package ];
             packages = [
               rust
+              pkgs.cargo-deny
               pkgs.cargo-tarpaulin
             ];
           };
